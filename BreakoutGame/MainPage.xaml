@@ -1,0 +1,490 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+
+<!--
+    ============================================================
+    NAME: Maksym Shpyrnyi
+    STUDENT ID: G00484144
+    PROJECT: BREAKOUT GAME
+    FILE: MainPage.xaml
+    FRAMEWORK: .NET MAUI 10.0
+    ============================================================
+
+    DESCRIPTION:
+
+    This file defines the graphical user interface (GUI) for the Breakout arcade game.
+
+    XAML (Extensible Application Markup Language) is used to create and organise the app's visual elements.
+
+    The interface includes:
+
+    1. A scoreboard displaying the player's score.
+    2. A level indicator showing the current level.
+    3. A 'lives' indicator showing the number of remaining attempts.
+    4. A GraphicsView for drawing the game.
+    5. A start menu.
+    6. Game controls for moving the paddle.
+    7. Pause and resume functionality.
+    8. A settings panel.
+    9. The ability to select a custom paddle image.
+
+    The interface is designed to work on both Windows and Android devices.
+
+    The game logic is implemented in MainPage.xaml.cs.
+
+    ============================================================
+-->
+    
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="BreakoutGame.MainPage">
+
+    <!--
+        MAIN GRID:
+
+        The grid is the main layout container.
+
+        The RowDefinitions="Auto,*,Auto" command creates three rows:
+
+        Row 0 contains the scoreboard.
+        Its height adjusts automatically.
+
+        Row 1 contains the game area.
+        The '*' symbol allows this row to use the remaining available screen space.
+
+        Row 2 contains the game controls and settings.
+        Its height adjusts to fit its content.
+
+        Padding adds space around the interface.
+
+        RowSpacing adds space between the rows.
+    -->
+
+    <Grid Padding="12"
+          RowDefinitions="Auto,*,Auto"
+          RowSpacing="10">
+
+        <!--
+            ====================================================
+            SECTION 1: SCOREBOARD
+            ====================================================
+            The scoreboard displays important information about the current game session.
+
+            It contains three columns:
+
+            Column 0: The player's current score.
+            Current game level.
+            Column 2: Remaining lives.
+
+            These values are updated from C# using the UpdateDisplay() method.
+
+            The x:Name property enables the C# code to access and modify each label.
+        -->
+
+        <!-- SCOREBOARD -->
+        <Grid Grid.Row="0"
+              ColumnDefinitions="*,*,*"
+              Padding="8"
+              BackgroundColor="#243247">
+            <!-- PLAYER SCORE -->
+            <VerticalStackLayout Grid.Column="0">
+
+                <!-- 
+                Static label identifying the score. 
+                -->
+
+                <Label Text="SCORE"
+                       TextColor="White"
+                       FontSize="12"/>
+                
+                <!--
+                    This displays the player's current score.
+
+                    The initial value is zero.
+
+                    The text in ScoreLabel is updated whenever the player damages or destroys bricks.
+                -->
+
+                <Label x:Name="ScoreLabel"
+                       Text="0"
+                       TextColor="Yellow"
+                       FontSize="22"
+                       FontAttributes="Bold"/>
+            </VerticalStackLayout>
+
+
+            <!-- CURRENT LEVEL -->
+            <VerticalStackLayout Grid.Column="1"
+                                 HorizontalOptions="Center">
+                <!--
+                    Displays the current level.
+
+                    The game contains three levels.
+
+                    The number of the current level changes when the player completes it.
+                -->
+                <Label Text="LEVEL"
+                       TextColor="White"
+                       FontSize="12"/>
+                <Label x:Name="LevelLabel"
+                       Text="1"
+                       TextColor="Cyan"
+                       FontSize="22"
+                       FontAttributes="Bold"/>
+            </VerticalStackLayout>
+            <!-- REMAINING LIVES -->
+            <VerticalStackLayout Grid.Column="2"
+                                 HorizontalOptions="End">
+                <Label Text="LIVES"
+                       TextColor="White"
+                       FontSize="12"/>
+                <!--
+                    It displays the number of remaining lives.
+
+                    The player starts with three lives.
+
+                    A life is lost when the ball passes below the paddle.
+
+                    When this number reaches zero, the game enters the 'Game Over' state.
+                -->
+                <Label x:Name="LivesLabel"
+                       Text="3"
+                       TextColor="LightGreen"
+                       FontSize="22"
+                       FontAttributes="Bold"/>
+            </VerticalStackLayout>
+        </Grid>
+        <!--
+            ====================================================
+            SECTION 2: GAME AREA
+            ====================================================
+
+            This section contains the main playing field.
+
+            AbsoluteLayout is used because the game objects need to be positioned using coordinates.
+
+            The ball, paddle and bricks are drawn using the GraphicsView control.
+
+            The SizeChanged event is used to detect changes in the available playing area.
+
+            This is important when resizing a Windows application or changing the screen dimensions.
+        -->
+        <!-- GAME AREA -->
+        <Grid Grid.Row="1">
+
+            <AbsoluteLayout x:Name="GameArea"
+                            BackgroundColor="#101827"
+                            SizeChanged="GameArea_SizeChanged">
+                <!--
+                    GRAPHICSVIEW
+
+                    The GraphicsView class provides a drawing surface.
+
+                    The BreakoutDrawable class implements IDrawable and is responsible for drawing.
+
+                    - the background;
+                    - the paddle;
+                    - the moving ball.
+                    - normal bricks.
+                    - Strong bricks.
+
+                    Combining LayoutBounds="0,0,1,1" with LayoutFlags="All" makes the GraphicsView fill the entire AbsoluteLayout.
+
+                    StartInteraction detects the initial touch.
+
+                    DragInteraction detects dragging movement.
+
+                    These events enable the player to move the paddle using touch input.
+                -->
+                <GraphicsView
+                    x:Name="GameView"
+                    AbsoluteLayout.LayoutBounds="0,0,1,1"
+                    AbsoluteLayout.LayoutFlags="All"
+                    StartInteraction="GameView_StartInteraction"
+                    DragInteraction="GameView_DragInteraction"/>
+                <!--
+                    CUSTOM PADDLE IMAGE
+
+                    This image control displays an image selected by the player.
+
+                    The image is initially hidden.
+
+                    When the player selects an image using FilePicker, the C# code loads the image and changes the IsVisible property to True.
+
+                    The InputTransparent property prevents this image from intercepting touch interactions.
+
+                    Its position updates to follow the paddle during gameplay.
+                -->
+                <!-- Selected custom paddle image -->
+                <Image x:Name="CustomPaddleImage"
+                       IsVisible="False"
+                       Aspect="Fill"
+                       InputTransparent="True"/>
+            </AbsoluteLayout>
+            <!--
+                =================================================
+                SECTION 3: GAME MENU
+                =================================================
+
+                The menu appears when:
+
+                - when the application first starts.
+                - when the player loses all their lives.
+                - When the player completes a level.
+                - When the player completes the final level.
+
+                The menu is placed over the game area.
+
+                Its title and message are updated from C#.
+            -->
+            <!-- MENU OVERLAY -->
+            <Border x:Name="MenuPanel"
+                    BackgroundColor="#E6203045"
+                    Stroke="#38BDF8"
+                    StrokeThickness="2"
+                    Padding="20"
+                    HorizontalOptions="Center"
+                    VerticalOptions="Center"
+                    MaximumWidthRequest="330">
+
+                <VerticalStackLayout Spacing="12">
+
+                    <!--
+                        MENU TITLE
+
+                        Displays messages such as:
+
+                        BREAKOUT
+                        GAME OVER
+                        LEVEL COMPLETE
+                        YOU WIN
+                    -->
+
+                    <Label x:Name="MenuTitle"
+                           Text="BREAKOUT"
+                           TextColor="White"
+                           FontSize="30"
+                           FontAttributes="Bold"
+                           HorizontalTextAlignment="Center"/>
+                    <!--
+                        MENU MESSAGE
+
+                        It provides additional information.
+
+                        For example, it displays the player's final score after Game Over.
+                    -->
+                    <Label x:Name="MenuMessage"
+                           Text="Destroy all bricks!"
+                           TextColor="White"
+                           HorizontalTextAlignment="Center"/>
+                    <!--
+                        START BUTTON
+
+                        This starts a new game.
+
+                        Clicking this button calls the StartButton_Clicked() function in C#.
+                    -->
+                    <Button x:Name="StartButton"
+                            Text="START GAME"
+                            BackgroundColor="#16A34A"
+                            TextColor="White"
+                            Clicked="StartButton_Clicked"/>
+                    <!--
+                        NEXT LEVEL BUTTON
+
+                        It appears after completing a level.
+
+                        It is initially hidden.
+
+                        Clicking it starts the next level using the NextLevelButton_Clicked() function.
+                    -->
+                    <Button x:Name="NextLevelButton"
+                            Text="NEXT LEVEL"
+                            IsVisible="False"
+                            BackgroundColor="#2563EB"
+                            TextColor="White"
+                            Clicked="NextLevelButton_Clicked"/>
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+        <!--
+            ====================================================
+            SECTION 4: GAME CONTROLS
+            ====================================================
+
+            This section contains the buttons that are used to control the game.
+
+            These buttons are particularly useful when playing on touchscreen devices.
+        -->
+        <!-- GAME CONTROLS -->
+        <VerticalStackLayout Grid.Row="2"
+                             Spacing="8">
+
+            <!--
+                STATUS LABEL
+
+                It displays messages about game events.
+
+                Examples:
+
+                'Ready to play', 'Game paused', 'Life lost', 'Extra life activated' and 'Wide paddle activated'.
+            -->
+            <Label x:Name="StatusLabel"
+                   Text="Ready to play"
+                   TextColor="White"
+                   HorizontalTextAlignment="Center"/>
+            <!--
+                CONTROL BUTTON GRID
+
+                Four equally sized columns are created.
+
+                Column 0: Move the paddle to the left.
+                Column 1: Move the paddle to the right.
+                Column 2: Pause or resume.
+                Column 3: Open settings.
+            -->
+            <Grid ColumnDefinitions="*,*,*,*"
+                  ColumnSpacing="6">
+                <!-- Moves the paddle left. -->
+                <Button Grid.Column="0"
+                        Text="◀"
+                        Clicked="LeftButton_Clicked"/>
+                <!-- Moves the paddle right. -->
+                <Button Grid.Column="1"
+                        Text="▶"
+                        Clicked="RightButton_Clicked"/>
+                <!--
+                    This button pauses or resumes the game.
+
+                    The text on the button changes depending on the current state of the game.
+                -->
+                <Button Grid.Column="2"
+                        x:Name="PauseButton"
+                        Text="PAUSE"
+                        Clicked="PauseButton_Clicked"/>
+                <!-- Opens the settings panel. -->
+                <Button Grid.Column="3"
+                        Text="SETTINGS"
+                        Clicked="SettingsButton_Clicked"/>
+            </Grid>
+            <!--
+                =================================================
+                SECTION 5: SETTINGS PANEL
+                =================================================
+
+                This panel allows players to customise their gaming experience.
+
+                The application provides three settings:
+
+                1. Difficulty.
+                2. Paddle colour.
+                3. Dark or light theme.
+
+                Settings are saved locally using JSON.
+
+                When the application restarts, the saved values are loaded again.
+            -->
+            <!-- SETTINGS PANEL -->
+            <Border x:Name="SettingsPanel"
+                    IsVisible="False"
+                    BackgroundColor="#243247"
+                    Padding="12">
+                <VerticalStackLayout Spacing="10">
+
+                    <Label Text="GAME SETTINGS"
+                           TextColor="White"
+                           FontSize="20"
+                           FontAttributes="Bold"/>
+                    <!--
+                        DIFFICULTY SETTING
+
+                        Easy: The ball moves more slowly.
+
+                        Normal: The ball moves at a medium speed.
+
+                        Hard: The ball moves faster.
+
+                        The selected value is saved in the GameSaveData object.
+                    -->
+                    <Label Text="Difficulty"
+                           TextColor="White"/>
+
+                    <Picker x:Name="DifficultyPicker"
+                            SelectedIndexChanged="SettingChanged">
+                        <Picker.Items>
+                            <x:String>Easy</x:String>
+                            <x:String>Normal</x:String>
+                            <x:String>Hard</x:String>
+                        </Picker.Items>
+                    </Picker>
+
+                    <!--
+                        PADDLE COLOUR SETTING
+
+                        This allows the player to select the colour of the paddle.
+
+                        Available colours:
+
+                        Blue, Green, Orange
+
+                        The selected colour is applied by the BreakoutDrawable class.
+                    -->
+                    <Label Text="Paddle Colour"
+                           TextColor="White"/>
+
+                    <Picker x:Name="ColourPicker"
+                            SelectedIndexChanged="SettingChanged">
+                        <Picker.Items>
+                            <x:String>Blue</x:String>
+                            <x:String>Green</x:String>
+                            <x:String>Orange</x:String>
+                        </Picker.Items>
+                    </Picker>
+                    <!--
+                        DARK THEME SETTING
+
+                        The Switch control allows players to enable or disable dark mode.
+
+                        When dark mode is enabled, the game uses a dark background.
+
+                        When disabled, a lighter background is used instead.
+
+                        The selected setting is saved locally.
+                    -->
+                    <HorizontalStackLayout Spacing="12">
+                        <Label Text="Dark Theme"
+                               TextColor="White"
+                               VerticalOptions="Center"/>
+
+                        <Switch x:Name="DarkThemeSwitch"
+                                IsToggled="True"
+                                Toggled="SettingChanged"/>
+                    </HorizontalStackLayout>
+                    <!--
+                        CUSTOM PADDLE IMAGE BUTTON
+
+                        Opens the device's file picker.
+
+                        The player can then select a PNG or JPEG image.
+
+                        The selected image is copied into the application's data folder.
+
+                        This image replaces the standard coloured paddle.
+                    -->
+                    <Button Text="CHOOSE PADDLE IMAGE"
+                            Clicked="ChooseImageButton_Clicked"/>
+                    <!--
+                        CLOSE SETTINGS BUTTON
+                    
+                        Hides the settings panel.
+
+                        Any selected settings remain saved.
+                    -->
+                    <Button Text="CLOSE SETTINGS"
+                            Clicked="CloseSettingsButton_Clicked"/>
+                </VerticalStackLayout>
+            </Border>
+
+        </VerticalStackLayout>
+
+    </Grid>
+</ContentPage>
