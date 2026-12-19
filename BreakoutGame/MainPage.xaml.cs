@@ -705,7 +705,99 @@ public partial class MainPage : ContentPage
         // Display the initial menu.
         ShowMenu("BREAKOUT", "Destroy all bricks!");
     }
+    // ============================================================
+    // AUDIO SYSTEM
+    // ============================================================
 
+    // Stores audio players for game sound effects.
+    private readonly Dictionary<string, IAudioPlayer> soundPlayers = new();
+
+    // Stores audio players for proper cleanup.
+    private readonly List<IAudioPlayer> audioPlayers = new();
+
+    // Stores background music player.
+    private IAudioPlayer? backgroundMusic;
+
+    // Controls whether sound is enabled.
+    private bool soundEnabled = true;
+
+    // Loads sound effects and background music.
+    private async Task InitializeAudioAsync()
+    {
+        string[] sounds =
+        {
+        "bounce.wav",
+        "wall.wav",
+        "brick.wav",
+        "life.wav",
+        "gameover.wav",
+        "win.wav",
+        "powerup.wav"
+    };
+
+        foreach (string sound in sounds)
+        {
+            try
+            {
+                using var stream =
+                    await FileSystem.OpenAppPackageFileAsync(sound);
+
+                var player = AudioManager.Current.CreatePlayer(stream);
+
+                soundPlayers[sound] = player;
+                audioPlayers.Add(player);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    $"Failed to load {sound}: {ex.Message}");
+            }
+        }
+
+        try
+        {
+            using var stream =
+                await FileSystem.OpenAppPackageFileAsync("background.mp3");
+
+            backgroundMusic = AudioManager.Current.CreatePlayer(stream);
+            backgroundMusic.Loop = true;
+            backgroundMusic.Volume = 0.3;
+            audioPlayers.Add(backgroundMusic);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine(
+                $"Music loading failed: {ex.Message}");
+        }
+    }
+
+    // Plays a previously loaded sound effect.
+    private void PlaySound(string fileName)
+    {
+        if (!soundEnabled)
+            return;
+
+        if (soundPlayers.TryGetValue(fileName, out var player))
+        {
+            player.Stop();
+            player.Play();
+        }
+    }
+
+    // Starts background music.
+    private void StartBackgroundMusic()
+    {
+        if (soundEnabled && backgroundMusic != null)
+        {
+            backgroundMusic.Play();
+        }
+    }
+
+    // Stops background music.
+    private void StopBackgroundMusic()
+    {
+        backgroundMusic?.Stop();
+    }
     // ========================================================
     // SECTION 11: PAGE LIFECYCLE
     // ========================================================
@@ -727,6 +819,8 @@ public partial class MainPage : ContentPage
     {
         // Load previously saved progress.
         await LoadGameAsync();
+
+        await InitializeAudioAsync();
 
         // Restore saved settings.
         ApplySettings();
@@ -811,6 +905,7 @@ public partial class MainPage : ContentPage
     /// </summary>
     private void StartLevel()
     {
+        StartBackgroundMusic();
         // Reset the number of destroyed bricks.
         destroyedBricks = 0;
 
@@ -1127,6 +1222,9 @@ public partial class MainPage : ContentPage
     /// </summary>
     private void UpdateBall()
     {
+        PlaySound("wall.wav");
+        PlaySound("bounce.wav");
+        PlaySound("brick.wav");
         // ----------------------------------------------------
         // STEP 1: STORE PREVIOUS POSITION
         // ----------------------------------------------------
@@ -1433,6 +1531,7 @@ public partial class MainPage : ContentPage
     /// </summary>
     private void LoseLife()
     {
+        PlaySound("life.wav");
         // Remove one life.
         lives--;
 
@@ -1472,6 +1571,8 @@ public partial class MainPage : ContentPage
     /// </summary>
     private async void EndGame()
     {
+        StopBackgroundMusic();
+        PlaySound("gameover.wav");
         // Stop ball movement.
         gameTimer.Stop();
 
@@ -1510,6 +1611,8 @@ public partial class MainPage : ContentPage
     /// </summary>
     private async void CompleteLevel()
     {
+        StopBackgroundMusic();
+        PlaySound("win.wav");
         // Stop the game timer.
         gameTimer.Stop();
 
@@ -1688,6 +1791,7 @@ public partial class MainPage : ContentPage
     /// </summary>
     private void CheckPowerUps()
     {
+        PlaySound("powerup.wav");
         // ----------------------------------------------------
         // FEATURE 1: WIDE PADDLE
         // ----------------------------------------------------
