@@ -481,6 +481,43 @@
                     -->
                     <Button Text="CLOSE SETTINGS"
                             Clicked="CloseSettingsButton_Clicked"/>
+                    <!--
+                        SOUND EFFECTS SETTING
+
+                        Allows the player to enable or disable gameplay sound effects.
+
+                        The setting is handled by the C# code and should be saved in the JSON file.
+                     -->
+
+                    <HorizontalStackLayout Spacing="12">
+
+                        <Label Text="Sound Effects"
+                               TextColor="White"
+                               VerticalOptions="Center"/>
+
+                        <Switch x:Name="SoundSwitch"
+                                IsToggled="True"
+                                Toggled="SoundSwitch_Toggled"/>
+
+                    </HorizontalStackLayout>
+
+                    <!--
+                        BACKGROUND MUSIC SETTING
+
+                        Allows the player to enable or disable background music independently of sound effects.
+                    -->
+
+                    <HorizontalStackLayout Spacing="12">
+
+                        <Label Text="Background Music"
+                               TextColor="White"
+                               VerticalOptions="Center"/>
+
+                        <Switch x:Name="MusicSwitch"
+                                IsToggled="True"
+                                Toggled="MusicSwitch_Toggled"/>
+
+                    </HorizontalStackLayout>
                 </VerticalStackLayout>
             </Border>
 
