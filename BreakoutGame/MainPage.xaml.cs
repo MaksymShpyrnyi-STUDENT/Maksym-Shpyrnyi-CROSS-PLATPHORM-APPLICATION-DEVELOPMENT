@@ -208,6 +208,15 @@ public class GameSaveData
     /// An empty string means no custom image is selected.
     /// </summary>
     public string PaddleImagePath { get; set; } = "";
+    /// <summary>
+    /// Stores whether sound effects are enabled.
+    /// </summary>
+    public bool SoundEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Stores whether background music is enabled.
+    /// </summary>
+    public bool MusicEnabled { get; set; } = true;
 }
 
 
@@ -705,99 +714,6 @@ public partial class MainPage : ContentPage
         // Display the initial menu.
         ShowMenu("BREAKOUT", "Destroy all bricks!");
     }
-    // ============================================================
-    // AUDIO SYSTEM
-    // ============================================================
-
-    // Stores audio players for game sound effects.
-    private readonly Dictionary<string, IAudioPlayer> soundPlayers = new();
-
-    // Stores audio players for proper cleanup.
-    private readonly List<IAudioPlayer> audioPlayers = new();
-
-    // Stores background music player.
-    private IAudioPlayer? backgroundMusic;
-
-    // Controls whether sound is enabled.
-    private bool soundEnabled = true;
-
-    // Loads sound effects and background music.
-    private async Task InitializeAudioAsync()
-    {
-        string[] sounds =
-        {
-        "bounce.wav",
-        "wall.wav",
-        "brick.wav",
-        "life.wav",
-        "gameover.wav",
-        "win.wav",
-        "powerup.wav"
-    };
-
-        foreach (string sound in sounds)
-        {
-            try
-            {
-                using var stream =
-                    await FileSystem.OpenAppPackageFileAsync(sound);
-
-                var player = AudioManager.Current.CreatePlayer(stream);
-
-                soundPlayers[sound] = player;
-                audioPlayers.Add(player);
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine(
-                    $"Failed to load {sound}: {ex.Message}");
-            }
-        }
-
-        try
-        {
-            using var stream =
-                await FileSystem.OpenAppPackageFileAsync("background.mp3");
-
-            backgroundMusic = AudioManager.Current.CreatePlayer(stream);
-            backgroundMusic.Loop = true;
-            backgroundMusic.Volume = 0.3;
-            audioPlayers.Add(backgroundMusic);
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine(
-                $"Music loading failed: {ex.Message}");
-        }
-    }
-
-    // Plays a previously loaded sound effect.
-    private void PlaySound(string fileName)
-    {
-        if (!soundEnabled)
-            return;
-
-        if (soundPlayers.TryGetValue(fileName, out var player))
-        {
-            player.Stop();
-            player.Play();
-        }
-    }
-
-    // Starts background music.
-    private void StartBackgroundMusic()
-    {
-        if (soundEnabled && backgroundMusic != null)
-        {
-            backgroundMusic.Play();
-        }
-    }
-
-    // Stops background music.
-    private void StopBackgroundMusic()
-    {
-        backgroundMusic?.Stop();
-    }
     // ========================================================
     // SECTION 11: PAGE LIFECYCLE
     // ========================================================
@@ -817,10 +733,9 @@ public partial class MainPage : ContentPage
         object? sender,
         EventArgs e)
     {
+        await LoadAudioAsync();
         // Load previously saved progress.
         await LoadGameAsync();
-
-        await InitializeAudioAsync();
 
         // Restore saved settings.
         ApplySettings();
@@ -1224,7 +1139,8 @@ public partial class MainPage : ContentPage
     {
         PlaySound("wall.wav");
         PlaySound("bounce.wav");
-        PlaySound("brick.wav");
+
+        
         // ----------------------------------------------------
         // STEP 1: STORE PREVIOUS POSITION
         // ----------------------------------------------------
@@ -1321,6 +1237,7 @@ public partial class MainPage : ContentPage
 
         if (hitsPaddle)
         {
+            PlaySound("brick.wav");
             // Position the ball above the paddle.
             ballY = paddleY - BallRadius;
 
@@ -1379,7 +1296,7 @@ public partial class MainPage : ContentPage
 
             // Reduce the brick's health.
             brick.Health--;
-
+            PlaySound("brick.wav");
             // Get the brick's rectangular boundaries.
             RectF r = brick.Bounds;
 
@@ -1693,9 +1610,12 @@ public partial class MainPage : ContentPage
     /// </summary>
     private void PauseGame()
     {
+        
+        
         // Check whether the game is currently playing.
         if (gameState == GameState.Playing)
         {
+            StartBackgroundMusic();
             // Change the state to Paused.
             gameState = GameState.Paused;
 
@@ -1710,9 +1630,10 @@ public partial class MainPage : ContentPage
         }
         else if (gameState == GameState.Paused)
         {
+            PauseBackgroundMusic();
             // Change the state back to Playing.
             gameState = GameState.Playing;
-
+ 
             // Restart the timer.
             gameTimer.Start();
 
@@ -2163,6 +2084,7 @@ public partial class MainPage : ContentPage
         object sender,
         EventArgs e)
     {
+
         // Do not process events while restoring settings.
         if (loadingSettings)
             return;
@@ -2183,6 +2105,12 @@ public partial class MainPage : ContentPage
         // Save the selected theme.
         saveData.DarkTheme =
             DarkThemeSwitch.IsToggled;
+
+        saveData.SoundEnabled = soundEnabled;
+        _ = SaveGameAsync();
+
+        saveData.MusicEnabled = musicEnabled;
+        _ = SaveGameAsync();
 
         // Apply the settings to the game.
         ApplySettings();
@@ -2211,6 +2139,11 @@ public partial class MainPage : ContentPage
     /// </summary>
     private void ApplySettings()
     {
+        SoundSwitch.IsToggled = saveData.SoundEnabled;
+        MusicSwitch.IsToggled = saveData.MusicEnabled;
+
+        soundEnabled = saveData.SoundEnabled;
+        musicEnabled = saveData.MusicEnabled;
         // Prevent settings events during restoration.
         loadingSettings = true;
 
@@ -2467,6 +2400,7 @@ public partial class MainPage : ContentPage
     /// </summary>
     private async Task SaveGameAsync()
     {
+        
         // Update the highest score.
         saveData.HighestScore = Math.Max(
             saveData.HighestScore,
@@ -2478,6 +2412,8 @@ public partial class MainPage : ContentPage
         // the asynchronous write is in progress.
         GameSaveData snapshot = new()
         {
+            SoundEnabled = saveData.SoundEnabled,
+            MusicEnabled = saveData.MusicEnabled,
             HighestScore = saveData.HighestScore,
 
             UnlockedLevel = saveData.UnlockedLevel,
@@ -2811,6 +2747,225 @@ public partial class MainPage : ContentPage
                 old.Y,
                 old.Width * scaleX,
                 old.Height);
+        }
+    }
+    // ============================================================
+    // SECTION 48: AUDIO SYSTEM
+    // ============================================================
+
+    /// <summary>
+    /// Manages sound effects and background music.
+    ///
+    /// The audio manager provides cross-platform playback
+    /// for Windows and Android.
+    ///
+    /// Audio players are stored in memory so that the game
+    /// does not need to reload every sound during gameplay.
+    /// </summary>
+    private readonly IAudioManager audioManager = AudioManager.Current;
+
+    /// <summary>
+    /// Stores the audio players for individual sound effects.
+    ///
+    /// Each sound is identified by its filename.
+    /// </summary>
+    private readonly Dictionary<string, IAudioPlayer> soundPlayers = new();
+
+    /// <summary>
+    /// Stores the player responsible for background music.
+    /// </summary>
+    private IAudioPlayer? backgroundMusic;
+
+    /// <summary>
+    /// Determines whether sound effects are enabled.
+    ///
+    /// This value should also be included in GameSaveData
+    /// so that the player's preference is remembered.
+    /// </summary>
+    private bool soundEnabled = true;
+
+    /// <summary>
+    /// Determines whether background music is enabled.
+    /// </summary>
+    private bool musicEnabled = true;
+
+    /// <summary>
+    /// Loads the audio files from the application package.
+    ///
+    /// Missing or invalid audio files are handled gracefully
+    /// so that the game can continue running without sound.
+    /// </summary>
+    private async Task LoadAudioAsync()
+    {
+        string[] soundFiles =
+        {
+        "bounce.wav",
+        "wall.wav",
+        "brick.wav",
+        "life.wav",
+        "gameover.wav",
+        "win.wav",
+        "powerup.wav"
+    };
+
+        foreach (string filename in soundFiles)
+        {
+            try
+            {
+                // Open the audio file included in the app package.
+                Stream stream =
+                    await FileSystem.OpenAppPackageFileAsync(filename);
+
+                // Create an audio player for this sound.
+                IAudioPlayer player = audioManager.CreatePlayer(stream);
+
+                // Store the player for later playback.
+                soundPlayers[filename] = player;
+            }
+            catch (Exception)
+            {
+                // If an audio file is missing or invalid,
+                // the game continues without that sound.
+                System.Diagnostics.Debug.WriteLine(
+                    $"Could not load sound: {filename}");
+            }
+        }
+
+        try
+        {
+            // Load the background music.
+            Stream musicStream =
+                await FileSystem.OpenAppPackageFileAsync("background.mp3");
+
+            // Create the music player.
+            backgroundMusic = audioManager.CreatePlayer(musicStream);
+
+            // Repeat the music continuously.
+            backgroundMusic.Loop = true;
+
+            // Set background music to 30% volume.
+            backgroundMusic.Volume = 0.3;
+        }
+        catch (Exception)
+        {
+            // The game remains playable without music.
+            System.Diagnostics.Debug.WriteLine(
+                "Background music could not be loaded.");
+        }
+    }
+
+    /// <summary>
+    /// Plays a sound effect when a game event occurs.
+    ///
+    /// The sound will only play if sound effects are enabled.
+    ///
+    /// Examples:
+    /// PlaySound("bounce.wav");
+    /// PlaySound("brick.wav");
+    /// </summary>
+    private void PlaySound(string filename)
+    {
+        // Do not play sounds when effects are disabled.
+        if (!soundEnabled)
+            return;
+
+        // Find the requested sound.
+        if (!soundPlayers.TryGetValue(filename, out IAudioPlayer? player))
+            return;
+
+        try
+        {
+            // Restart the sound from the beginning.
+            player.Stop();
+
+            // Play the selected sound effect.
+            player.Play();
+        }
+        catch (Exception)
+        {
+            // Audio errors must not interrupt gameplay.
+        }
+    }
+
+    /// <summary>
+    /// Starts the background music.
+    ///
+    /// Music is played only when enabled.
+    /// </summary>
+    private void StartBackgroundMusic()
+    {
+        if (!musicEnabled || backgroundMusic == null)
+            return;
+
+        try
+        {
+            // Avoid starting the same music twice.
+            if (!backgroundMusic.IsPlaying)
+            {
+                backgroundMusic.Play();
+            }
+        }
+        catch (Exception)
+        {
+            // Ignore playback errors.
+        }
+    }
+
+    /// <summary>
+    /// Pauses background music when the game is paused.
+    /// </summary>
+    private void PauseBackgroundMusic()
+    {
+        try
+        {
+            backgroundMusic?.Pause();
+        }
+        catch (Exception)
+        {
+            // Ignore audio errors.
+        }
+    }
+
+    /// <summary>
+    /// Stops background music when the game ends.
+    /// </summary>
+    private void StopBackgroundMusic()
+    {
+        try
+        {
+            backgroundMusic?.Stop();
+        }
+        catch (Exception)
+        {
+            // Ignore audio errors.
+        }
+    }
+    /// <summary>
+    /// Enables or disables gameplay sound effects.
+    /// </summary>
+    private void SoundSwitch_Toggled(
+        object sender,
+        ToggledEventArgs e)
+    {
+        soundEnabled = e.Value;
+    }
+
+    /// <summary>
+    /// Enables or disables background music.
+    /// </summary>
+    private void MusicSwitch_Toggled(
+        object sender,
+        ToggledEventArgs e)
+    {
+        musicEnabled = e.Value;
+
+        if (musicEnabled && gameState == GameState.Playing)
+        {
+            StartBackgroundMusic();
+        }
+        else
+        {
+            PauseBackgroundMusic();
         }
     }
 }
