@@ -438,6 +438,7 @@ public class BreakoutDrawable : IDrawable
 /// </summary>
 public partial class MainPage : ContentPage
 {
+
     // ========================================================
     // SECTION 1: GAME CONSTANTS
     // ========================================================
@@ -661,6 +662,7 @@ public partial class MainPage : ContentPage
     /// This corresponds to approximately 60 updates
     /// per second.
     /// </summary>
+    
     private readonly IDispatcherTimer gameTimer;
 
     // ========================================================
@@ -713,6 +715,7 @@ public partial class MainPage : ContentPage
 
         // Display the initial menu.
         ShowMenu("BREAKOUT", "Destroy all bricks!");
+        
     }
     // ========================================================
     // SECTION 11: PAGE LIFECYCLE
