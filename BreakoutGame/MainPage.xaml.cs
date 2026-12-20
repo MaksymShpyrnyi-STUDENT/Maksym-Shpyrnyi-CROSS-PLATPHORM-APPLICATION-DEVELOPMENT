@@ -1140,8 +1140,6 @@ public partial class MainPage : ContentPage
     /// </summary>
     private void UpdateBall()
     {
-        PlaySound("wall.wav");
-        PlaySound("bounce.wav");
 
         
         // ----------------------------------------------------
