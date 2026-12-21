@@ -1169,6 +1169,7 @@ public partial class MainPage : ContentPage
         // Check whether the ball touches the left wall.
         if (ballX - BallRadius <= 0)
         {
+            PlaySound("wall.wav");
             // Keep the ball inside the game area.
             ballX = BallRadius;
 
@@ -1183,6 +1184,7 @@ public partial class MainPage : ContentPage
         // Check whether the ball touches the right wall.
         if (ballX + BallRadius >= gameWidth)
         {
+            PlaySound("wall.wav");
             // Keep the ball inside the right boundary.
             ballX = gameWidth - BallRadius;
 
@@ -1197,6 +1199,7 @@ public partial class MainPage : ContentPage
         // Check whether the ball touches the top wall.
         if (ballY - BallRadius <= 0)
         {
+            PlaySound("wall.wav");
             // Keep the ball inside the top boundary.
             ballY = BallRadius;
 
@@ -1212,6 +1215,7 @@ public partial class MainPage : ContentPage
         // below the bottom of the playing field.
         if (ballY - BallRadius > gameHeight)
         {
+   
             // Remove one life.
             LoseLife();
 
@@ -1238,7 +1242,7 @@ public partial class MainPage : ContentPage
 
         if (hitsPaddle)
         {
-            PlaySound("brick.wav");
+            PlaySound("bounce.wav");
             // Position the ball above the paddle.
             ballY = paddleY - BallRadius;
 
@@ -1616,7 +1620,8 @@ public partial class MainPage : ContentPage
         // Check whether the game is currently playing.
         if (gameState == GameState.Playing)
         {
-            StartBackgroundMusic();
+            PauseBackgroundMusic();
+
             // Change the state to Paused.
             gameState = GameState.Paused;
 
@@ -1631,7 +1636,7 @@ public partial class MainPage : ContentPage
         }
         else if (gameState == GameState.Paused)
         {
-            PauseBackgroundMusic();
+            StartBackgroundMusic();
             // Change the state back to Playing.
             gameState = GameState.Playing;
  
@@ -1713,7 +1718,7 @@ public partial class MainPage : ContentPage
     /// </summary>
     private void CheckPowerUps()
     {
-        PlaySound("powerup.wav");
+        
         // ----------------------------------------------------
         // FEATURE 1: WIDE PADDLE
         // ----------------------------------------------------
@@ -1721,6 +1726,7 @@ public partial class MainPage : ContentPage
         // Activate after four destroyed bricks.
         if (destroyedBricks >= 4 && !widePaddleActivated)
         {
+            PlaySound("powerup.wav");
             // Prevent repeated activation in this level.
             widePaddleActivated = true;
 
@@ -1750,6 +1756,7 @@ public partial class MainPage : ContentPage
         // Activate after eight destroyed bricks.
         if (destroyedBricks >= 8 && !extraLifeActivated)
         {
+            PlaySound("powerup.wav");
             // Prevent repeated activation in this level.
             extraLifeActivated = true;
 
@@ -2108,15 +2115,17 @@ public partial class MainPage : ContentPage
             DarkThemeSwitch.IsToggled;
 
         saveData.SoundEnabled = soundEnabled;
-        _ = SaveGameAsync();
 
         saveData.MusicEnabled = musicEnabled;
-        _ = SaveGameAsync();
 
         // Apply the settings to the game.
         ApplySettings();
 
-        // Save settings to JSON.
+        // Save the updated settings to the JSON file.
+        //
+        // Only one save operation is required because
+        // SaveGameAsync() already saves all properties
+        // contained in the GameSaveData object.
         await SaveGameAsync();
     }
 
@@ -2140,11 +2149,33 @@ public partial class MainPage : ContentPage
     /// </summary>
     private void ApplySettings()
     {
-        SoundSwitch.IsToggled = saveData.SoundEnabled;
-        MusicSwitch.IsToggled = saveData.MusicEnabled;
+        // ============================================================
+        // RESTORE AUDIO SETTINGS
+        // ============================================================
 
+        // Restore the saved sound effects preference.
+        //
+        // The soundEnabled variable controls whether
+        // gameplay sound effects are allowed to play.
         soundEnabled = saveData.SoundEnabled;
+
+        // Restore the saved background music preference.
+        //
+        // The musicEnabled variable controls whether
+        // background music is allowed to play.
         musicEnabled = saveData.MusicEnabled;
+
+        // Update the Sound Effects switch.
+        //
+        // This ensures that the visual switch position
+        // matches the value loaded from the JSON file.
+        SoundSwitch.IsToggled = soundEnabled;
+
+        // Update the Background Music switch.
+        //
+        // This ensures that the music switch displays
+        // the player's previously saved preference.
+        MusicSwitch.IsToggled = musicEnabled;
         // Prevent settings events during restoration.
         loadingSettings = true;
 
@@ -2407,29 +2438,67 @@ public partial class MainPage : ContentPage
             saveData.HighestScore,
             score);
 
-        // Create a snapshot of the current save data.
+        // ============================================================
+        // CREATE A SNAPSHOT OF THE PLAYER'S SAVE DATA
+        // ============================================================
         //
-        // This prevents values from changing while
-        // the asynchronous write is in progress.
+        // A snapshot is a separate copy of the current save data.
+        //
+        // This snapshot contains all information that must
+        // be written into the JSON file.
+        //
+        // Creating a snapshot helps prevent changes to the
+        // original data during asynchronous file operations.
+        //
+        // The snapshot includes:
+        //
+        // 1. Highest score.
+        // 2. Unlocked levels.
+        // 3. Best scores for individual levels.
+        // 4. Difficulty setting.
+        // 5. Paddle colour.
+        // 6. Dark theme.
+        // 7. Custom paddle image path.
+        // 8. Sound effects preference.
+        // 9. Background music preference.
+        //
+
         GameSaveData snapshot = new()
         {
-            SoundEnabled = saveData.SoundEnabled,
-            MusicEnabled = saveData.MusicEnabled,
+            // Store the highest score achieved.
             HighestScore = saveData.HighestScore,
 
+            // Store the highest unlocked level.
             UnlockedLevel = saveData.UnlockedLevel,
 
+            // Create a separate copy of the level scores.
             BestLevelScores =
                 new Dictionary<int, int>(
                     saveData.BestLevelScores),
 
+            // Store the selected difficulty.
             Difficulty = saveData.Difficulty,
 
+            // Store the selected paddle colour.
             PaddleColour = saveData.PaddleColour,
 
+            // Store the selected dark/light theme.
             DarkTheme = saveData.DarkTheme,
 
-            PaddleImagePath = saveData.PaddleImagePath
+            // Store the location of the custom paddle image.
+            PaddleImagePath = saveData.PaddleImagePath,
+
+            // Store whether gameplay sound effects are enabled.
+            //
+            // This value is updated whenever the player
+            // changes the Sound Effects switch.
+            SoundEnabled = saveData.SoundEnabled,
+
+            // Store whether background music is enabled.
+            //
+            // This value is updated whenever the player
+            // changes the Background Music switch.
+            MusicEnabled = saveData.MusicEnabled
         };
 
         // Wait until another save operation finishes.
@@ -2941,32 +3010,127 @@ public partial class MainPage : ContentPage
             // Ignore audio errors.
         }
     }
-    /// <summary>
-    /// Enables or disables gameplay sound effects.
-    /// </summary>
-    private void SoundSwitch_Toggled(
-        object sender,
-        ToggledEventArgs e)
-    {
-        soundEnabled = e.Value;
-    }
+    // ============================================================
+    // SOUND EFFECTS SETTINGS
+    // ============================================================
 
     /// <summary>
-    /// Enables or disables background music.
+    /// Handles changes to the Sound Effects switch.
+    ///
+    /// This method is automatically called whenever
+    /// the player enables or disables sound effects.
+    ///
+    /// The method performs four operations:
+    ///
+    /// 1. Checks whether settings are currently loading.
+    /// 2. Updates the soundEnabled variable.
+    /// 3. Updates the SoundEnabled property in GameSaveData.
+    /// 4. Saves the new preference to the JSON file.
+    ///
+    /// The loadingSettings flag prevents unnecessary
+    /// saving when previously stored settings are restored.
+    ///
+    /// This ensures that the player's selected sound
+    /// preference is remembered after restarting the app.
     /// </summary>
-    private void MusicSwitch_Toggled(
+    private async void SoundSwitch_Toggled(
         object sender,
         ToggledEventArgs e)
     {
+        // STEP 1:
+        // Check whether the application is currently
+        // restoring previously saved settings.
+        //
+        // If loadingSettings is true, the event must
+        // not overwrite the saved values.
+        if (loadingSettings)
+            return;
+
+        // STEP 2:
+        // Read the new value of the Sound Effects switch.
+        //
+        // e.Value is true when the switch is enabled
+        // and false when the switch is disabled.
+        soundEnabled = e.Value;
+
+        // STEP 3:
+        // Update the persistent save data.
+        //
+        // This is important because SaveGameAsync()
+        // serializes GameSaveData rather than local variables.
+        saveData.SoundEnabled = soundEnabled;
+
+        // STEP 4:
+        // Save the updated setting asynchronously.
+        //
+        // await ensures that this operation completes
+        // without unnecessarily blocking the user interface.
+        await SaveGameAsync();
+    }
+    // ============================================================
+    // BACKGROUND MUSIC SETTINGS
+    // ============================================================
+
+    /// <summary>
+    /// Handles changes to the Background Music switch.
+    ///
+    /// This method allows the player to enable
+    /// or disable background music independently
+    /// of gameplay sound effects.
+    ///
+    /// When music is enabled:
+    /// Background music starts if the game is playing.
+    ///
+    /// When music is disabled:
+    /// Background music is paused.
+    ///
+    /// The selected preference is stored in GameSaveData
+    /// and saved to the JSON file.
+    ///
+    /// The preference is restored when the app restarts.
+    /// </summary>
+    private async void MusicSwitch_Toggled(
+        object sender,
+        ToggledEventArgs e)
+    {
+        // STEP 1:
+        // Ignore switch events triggered while
+        // previously saved settings are being restored.
+        if (loadingSettings)
+            return;
+
+        // STEP 2:
+        // Read the new value of the music switch.
         musicEnabled = e.Value;
 
+        // STEP 3:
+        // Update the saved music preference.
+        //
+        // This ensures that the JSON file contains
+        // the latest value selected by the player.
+        saveData.MusicEnabled = musicEnabled;
+
+        // STEP 4:
+        // Check whether music should start playing.
+        //
+        // Music should only start if:
+        //
+        // 1. The player enabled background music.
+        // 2. The game is currently in the Playing state.
         if (musicEnabled && gameState == GameState.Playing)
         {
+            // Start or resume background music.
             StartBackgroundMusic();
         }
         else
         {
+            // Pause background music when disabled
+            // or when gameplay is not active.
             PauseBackgroundMusic();
         }
+
+        // STEP 5:
+        // Save the updated preference to JSON.
+        await SaveGameAsync();
     }
 }
